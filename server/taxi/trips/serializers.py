@@ -47,8 +47,7 @@ class LogInSerializer(TokenObtainPairSerializer):
         token = super().get_token(user)
         user_data = UserSerializer(user).data
         for key, value in user_data.items():
-            if key != 'id':
-                token[key] = value
+            token[key] = value
         return token
 
 
