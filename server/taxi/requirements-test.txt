@@ -7,3 +7,4 @@ Pillow>=11
 pytest>=8,<10
 pytest-django>=4.9,<5
 pytest-asyncio>=1,<2
+psycopg[binary]>=3.2,<4
