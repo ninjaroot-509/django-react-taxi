@@ -1,2 +1,12 @@
 # django-react-taxi
-# django-react-taxi
+
+## Backend tests
+
+Use Python 3.12 in a virtual environment. From `server/taxi/` run:
+
+```sh
+python -m pip install -r requirements-test.txt
+python -m pytest --ds=taxi.test_settings trips/tests -q
+```
+
+This uses SQLite, temporary uploads and an in-memory channel layer. The test settings and test dependency list are not production configuration. The React client is a separate app in `client/`.
