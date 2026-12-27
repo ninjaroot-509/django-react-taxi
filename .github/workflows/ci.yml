@@ -23,3 +23,12 @@ jobs:
           cd server/taxi
           python -m pip install -r requirements-test.txt
           python -m pytest --ds=taxi.test_settings trips/tests -q
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm install --global yarn@1.22.22
+      - run: |
+          cd client
+          yarn install --ignore-scripts --non-interactive --frozen-lockfile
+          yarn test --watchAll=false --runInBand
