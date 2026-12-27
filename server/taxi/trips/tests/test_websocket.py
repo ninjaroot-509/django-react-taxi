@@ -1,3 +1,4 @@
+import asyncio
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from channels.db import database_sync_to_async
@@ -192,7 +193,7 @@ class TestWebSocket:
         })
 
         # receive json message from server on test channel
-        response = await channel_layer.receive('test_channel')
+        response = await asyncio.wait_for(channel_layer.receive('test_channel'), timeout=5)
         response_data = response.get('data')
 
         assert response_data['id'] is not None
@@ -314,7 +315,7 @@ class TestWebSocket:
         await communicator.send_json_to(message)
 
         # rider receives message
-        response = await channel_layer.receive('test_channel')
+        response = await asyncio.wait_for(channel_layer.receive('test_channel'), timeout=5)
         response_data = response.get('data')
         assert response_data['id'] == trip_id
         assert response_data['rider']['username'] == rider.username

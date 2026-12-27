@@ -2,7 +2,8 @@ from urllib.parse import parse_qs
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
-from django.db import close_old_connections
+from channels.db import database_sync_to_async
+from rest_framework_simplejwt.exceptions import TokenError
 
 from channels.auth import AuthMiddlewareStack
 from rest_framework_simplejwt.tokens import AccessToken
@@ -14,28 +15,20 @@ class TokenAuthMiddleware:
     def __init__(self, inner):
         self.inner = inner
 
-    def __call__(self, scope):
-        close_old_connections()
-        query_string = parse_qs(scope['query_string'].decode())
-        token = query_string.get('token')
+    @database_sync_to_async
+    def resolve_user(self, token):
+        if token:
+            try:
+                user_id = AccessToken(token)['id']
+                return User.objects.get(id=user_id, is_active=True)
+            except (TokenError, KeyError, TypeError, ValueError, User.DoesNotExist):
+                pass
+        return AnonymousUser()
 
-        if not token:
-            scope['user'] = AnonymousUser()
-            return self.inner(scope)
-
-        try:
-            access_token = AccessToken(token[0])
-            user = User.objects.get(id=access_token['id'])
-        except Exception as exception:
-            scope['user'] = AnonymousUser()
-            return self.inner(scope)
-
-        if not user.is_active:
-            scope['user'] = AnonymousUser()
-            return self.inner(scope)
-
-        scope['user'] = user
-        return self.inner(scope)
+    async def __call__(self, scope, receive, send):
+        query = parse_qs(scope.get('query_string', b'').decode(errors='replace'))
+        user = await self.resolve_user(query.get('token', [None])[0])
+        return await self.inner(dict(scope, user=user), receive, send)
 
 
 def TokenAuthMiddlewareStack(inner):
