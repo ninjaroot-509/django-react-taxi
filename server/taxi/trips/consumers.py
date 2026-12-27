@@ -40,7 +40,7 @@ class TaxiConsumer(AsyncJsonWebsocketConsumer):
     async def create_trip(self, message):
         data = message.get('data')
         trip = await self._create_trip(data)
-        trip_data = NestedTripSerializer(trip).data
+        trip_data = await self._serialize_trip(trip)
 
         # send rider requests to all drivers
         await self.channel_layer.group_send(group='drivers', message={
@@ -63,7 +63,7 @@ class TaxiConsumer(AsyncJsonWebsocketConsumer):
         data = message.get('data')
         trip = await self._update_trip(data)
         trip_id = f'{trip.id}'
-        trip_data = NestedTripSerializer(trip).data
+        trip_data = await self._serialize_trip(trip)
 
         # send update to rider
         await self.channel_layer.group_send(
@@ -91,6 +91,8 @@ class TaxiConsumer(AsyncJsonWebsocketConsumer):
 
     async def disconnect(self, code):
         user = self.scope['user']
+        if user.is_anonymous:
+            return await super().disconnect(code)
         user_group = await self._get_user_group(user)
         if user_group == 'driver':
             await self.channel_layer.group_discard(
@@ -106,6 +108,10 @@ class TaxiConsumer(AsyncJsonWebsocketConsumer):
 
         await super().disconnect(code)
 
+
+    @database_sync_to_async
+    def _serialize_trip(self, trip):
+        return NestedTripSerializer(trip).data
 
     @database_sync_to_async
     def _get_user_group(self, user):
@@ -128,7 +134,7 @@ class TaxiConsumer(AsyncJsonWebsocketConsumer):
             trip_ids = user.trips_as_rider.exclude(
                 status=Trip.COMPLETED
             ).only('id').values_list('id', flat=True)
-        return map(str, trip_ids)
+        return list(map(str, trip_ids))
 
     @database_sync_to_async
     def _update_trip(self, data):
